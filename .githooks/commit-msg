@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Local git commit-msg hook. Enable with: git config core.hooksPath .githooks
+
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+exec bash "${REPO_ROOT}/scripts/check-conventional-commits.sh" --commit-file "$1"
