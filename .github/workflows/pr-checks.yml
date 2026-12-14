@@ -20,9 +20,16 @@ jobs:
       pull-requests: read
     steps:
       - name: Check out PR head
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          auth_b64=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git config --global "http.https://github.com/.extraheader" "AUTHORIZATION: basic ${auth_b64}"
+          trap 'git config --global --unset-all "http.https://github.com/.extraheader" || true' EXIT
+          git clone --no-checkout --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "$HEAD_SHA"
+          git checkout --detach FETCH_HEAD
 
       - name: Validate PR title and commits
         env:

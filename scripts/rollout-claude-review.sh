@@ -156,7 +156,7 @@ process_repo_json() {
     return 0
   fi
   base_sha=$(jq -r '.object.sha // ""' <<<"$base_ref_json")
-  if [[ ! "$base_sha" =~ ^[0-9a-f]{40}$ ]]; then
+  if [[ ! "$base_sha" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
     printf 'FAIL %s (invalid SHA on %s)\n' "$repo" "$default_branch"
     had_failure=1
     return 0
