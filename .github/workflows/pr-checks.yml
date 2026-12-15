@@ -1,0 +1,58 @@
+name: PR Checks
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  conventional-commits:
+    name: conventional-commits
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check out PR head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          auth_b64=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git config --global "http.https://github.com/.extraheader" "AUTHORIZATION: basic ${auth_b64}"
+          trap 'git config --global --unset-all "http.https://github.com/.extraheader" || true' EXIT
+          git clone --no-checkout --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" .
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "$HEAD_SHA"
+          git checkout --detach FETCH_HEAD
+
+      - name: Validate PR title and commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          bash scripts/check-conventional-commits.sh --pr-title "$PR_TITLE"
+
+          commits_b64=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/commits" --jq '.[] | .commit.message | @base64')
+          if [[ -z "$commits_b64" ]]; then
+            echo "error: no commits returned for PR #${PR_NUMBER}" >&2
+            exit 1
+          fi
+
+          while IFS= read -r encoded; do
+            [[ -n "$encoded" ]] || continue
+            msg=$(base64 -d <<<"$encoded")
+            bash scripts/check-conventional-commits.sh --commit-message "$msg"
+          done <<<"$commits_b64"
+
+      - name: Lint and test repository scripts
+        run: |
+          shellcheck scripts/*.sh .githooks/commit-msg
+          bash scripts/test-check-conventional-commits.sh
+          bash scripts/test-rollout-claude-review.sh
