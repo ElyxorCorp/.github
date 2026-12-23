@@ -105,12 +105,17 @@ EOF
 
 pr_title="ci(workflows): add shared Claude PR review caller"
 
-pr_body=$(cat <<'EOF'
+# Keep this heredoc in a function: bash 3.2 cannot parse an unpaired quote in a
+# heredoc nested directly inside $(...).
+pr_body_content() {
+  cat <<'EOF'
 Adds `.github/workflows/claude-review.yml` to delegate `review_requested` pull request events to the organization's shared reusable workflow (`ElyxorCorp/.github/.github/workflows/claude-pr-review.yml@main`).
 
 Before merging, confirm the Claude GitHub App has access to this repository under organization settings.
 EOF
-)
+}
+
+pr_body=$(pr_body_content)
 
 had_failure=0
 
